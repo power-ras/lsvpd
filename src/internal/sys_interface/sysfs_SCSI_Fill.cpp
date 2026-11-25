@@ -1406,7 +1406,7 @@ int nvme_read_mi_vpd(int device_fd, void *buf)
 		string pageCode, pageFormat, pageTemp, subtypeDS;
 		int pageCodeInt;
 		int rc;
-		char vendor[32], model[32], firmware[32];
+		char vendor[33], model[33], firmware[32];
 		std::vector<int> byteValues;
 		Logger logger;
 
@@ -1428,8 +1428,8 @@ int nvme_read_mi_vpd(int device_fd, void *buf)
 			return -1;
 		}
 
-		memset(vendor, '\0', 32);
-		memset(model, '\0', 32);
+		memset(vendor, '\0', sizeof(vendor));
+		memset(model, '\0', sizeof(model));
 		memset(firmware, '\0', 32);
 
 		if (scsi_templates.size() == 0) {
@@ -1461,7 +1461,9 @@ int nvme_read_mi_vpd(int device_fd, void *buf)
 					break;
 				j++;
 			}
-			memcpy(vendor, &buffer[8], &buffer[j] - &buffer[8]);
+			size_t vendor_len = &buffer[j] - &buffer[8];
+			memcpy(vendor, &buffer[8], vendor_len);
+			vendor[vendor_len] = '\0';
 
 			j = 16;
 			while (j < 48) {
@@ -1469,7 +1471,9 @@ int nvme_read_mi_vpd(int device_fd, void *buf)
 					break;
 				j++;
 			}
-			memcpy(model, &buffer[16], &buffer[j] - &buffer[16]);
+			size_t model_len = &buffer[j] - &buffer[16];
+			memcpy(model, &buffer[16], model_len);
+			model[model_len] = '\0';
 			memcpy(firmware, &buffer[32], 4);
 
 			/* revision  is specified as revision code by sg3_utils documentation,
