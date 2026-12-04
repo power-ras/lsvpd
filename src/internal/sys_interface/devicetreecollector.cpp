@@ -49,6 +49,7 @@
 #include <climits>
 #include <sstream>
 #include <cctype>
+#include <stdint.h>
 
 using namespace std;
 
@@ -386,7 +387,7 @@ error:
 						char **recordStart)
 	{
 		char type;
-		unsigned int size = 0;
+		uint16_t size = 0;
 
 		*fruName = NULL;
 
@@ -395,9 +396,8 @@ error:
 			return 0;
 
 		/* Read the size of the buffer */
-		size = *buf++;
-		size |= (*buf++) << 8;
-
+		memcpy(&size, buf, sizeof(size));
+		buf += sizeof(size);
 		/* Convert to host format */
 		size = be16toh(size);
 
