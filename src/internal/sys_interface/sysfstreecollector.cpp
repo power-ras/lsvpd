@@ -1438,6 +1438,7 @@ ERROR:
 		char path_buf[256] = {0}, group_path[256] = {0};
 		char* group_name = nullptr;
 		ssize_t len = 0;
+		int path_len = 0;
 		uint64_t eeprom_data = 0;
 		struct vfio_region_info reg = {0};
 		struct vfio_group_status group_status = {.argsz = sizeof(group_status)};
@@ -1488,7 +1489,11 @@ ERROR:
 		}
 
 		/* Get IOMMU group */
-		snprintf(path_buf, sizeof(path_buf), "%s/iommu_group", fillMe->getID().c_str());
+		path_len = snprintf(path_buf, sizeof(path_buf), "%s/iommu_group", fillMe->getID().c_str());
+		if (path_len < 0 || (size_t)path_len >= sizeof(path_buf)) {
+			l.log("Invalid or too-long IOMMU group path for " + fillMe->getID(), LOG_ERR);
+			goto out;
+		}
 		len = readlink(path_buf, group_path, sizeof(group_path) - 1);
 		if (len < 0) {
 			l.log("Failed to read IOMMU group symlink " + string(path_buf) + " for " + fillMe->getID() +
