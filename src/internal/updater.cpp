@@ -45,6 +45,8 @@
 #include <zlib.h>
 #include <cstdlib>
 #include <syslog.h>
+#include <cstdint>
+#include <limits>
 
 #include <libvpd-2/component.hpp>
 #include <libvpd-2/system.hpp>
@@ -356,7 +358,14 @@ void archiveDB( const string& fullPath )
 
 		if( stat( os.str( ).c_str( ), &st ) == 0 )
 		{
-			char * buffer = new char[ st.st_size + 1 ];
+			if (st.st_size < 0 ||
+				static_cast<uintmax_t>(st.st_size) >= numeric_limits<size_t>::max()) {
+				cout << "Invalid database file size." << endl;
+				return;
+			}
+
+			size_t bufferSize = static_cast<size_t>(st.st_size) + 1;
+			char * buffer = new char[bufferSize];
 			gzFile gzf = NULL;
 			int tot = 0, in = 0, fd = -1;
 			if( buffer == NULL )
@@ -365,7 +374,7 @@ void archiveDB( const string& fullPath )
 				goto ZDONE;
 			}
 
-			memset( buffer, 0, st.st_size + 1 );
+			memset( buffer, 0, bufferSize );
 			fd = open( os.str( ).c_str( ), O_RDONLY );
 			if( fd < 0 )
 			{
