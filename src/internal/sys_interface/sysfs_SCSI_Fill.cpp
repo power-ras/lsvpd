@@ -1268,6 +1268,15 @@ int SysFSTreeCollector::interpretNVMEMiLog(Component *fillMe, char *data)
 			fieldName = getFieldName(fieldTemplate);
 			fieldSize = getFieldValue(fieldTemplate);
 
+			if (fieldSize < 0 || dataCurLoc > NVME_VPD_INFO_SIZE ||
+				fieldSize > NVME_VPD_INFO_SIZE - dataCurLoc) {
+				err << "Invalid NVMe VPD field size or buffer offset for field: "
+				    << fieldName;
+				logger.log(err.str(), LOG_ERR);
+				delete format;
+				return -1;
+			}
+
 			dataVal = strdupTrim(data + dataCurLoc, fieldSize);
 			if (dataVal.c_str() == NULL )  {
 				delete format;
