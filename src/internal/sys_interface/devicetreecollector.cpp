@@ -337,7 +337,7 @@ namespace lsvpd
 	static unsigned int parseRtasVPDHeader( char *buf, char **fruName,
 						char **recordStart )
 	{
-		char *ptr, *dataEnd;
+		char *ptr;
 		u32 size;
 		unsigned char type;
 		unsigned dlen;
@@ -346,7 +346,6 @@ namespace lsvpd
 		memcpy(&size, ptr, sizeof(size));
 		size = be32toh(size);
 		ptr += sizeof(size);
-		dataEnd = ptr + size;
 
 		type = *(ptr++);
 
@@ -356,7 +355,7 @@ namespace lsvpd
 		dlen = *(ptr++);
 		dlen += (*(ptr++) << 8);
 
-		if (ptr + dlen > dataEnd)
+		if (size < 6 || dlen > size - 6)
 			goto error;
 		*fruName = new char [ dlen + 1 ];
 		if ( *fruName == NULL )
