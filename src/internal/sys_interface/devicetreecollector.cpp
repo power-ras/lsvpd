@@ -817,19 +817,35 @@ ERROR:
 		 *   We need to search for devices ending with @6, under the
 		 *   root hub to find the  location code.
 		 */
-		baseName  = basename((char *)(string(gGParent->sysFsNode.dataValue).c_str()));
+		string sysFsPath = gGParent->sysFsNode.dataValue;
+		if (sysFsPath.empty())
+			return string("");
+
+		baseName = basename(&sysFsPath[0]);
 		if (baseName == NULL)
 			return string("");
 
-		for (i = 0; baseName[i] != '\0' && baseName[i] != '-'; i++)
-			busNum[i] = baseName[i];
-		busNum[i] = '\0';
+		for (i = 0; baseName[i] != '\0' && baseName[i] != '-'; i++) {
+			if (i >= static_cast<int>(sizeof(busNum)) - 1)
+				return string("");
 
+			busNum[i] = baseName[i];
+		}
+
+		if (baseName[i] != '-')
+			return string("");
+
+		busNum[i] = '\0';
 		if (strlen(busNum) == 0)
 			return string("");
 
-		for (i+=1, j=0; baseName[i] != '\0'; i++, j++)
+		for (i+=1, j=0; baseName[i] != '\0'; i++, j++) {
+			if (j >= static_cast<int>(sizeof(portNum)) - 1)
+				return string("");
+
 			portNum[j] = baseName[i];
+		}
+
 		portNum[j] = '\0';
 
 		if (strlen(portNum) == 0)
