@@ -205,9 +205,16 @@ int main( int argc, char** argv )
 		{
 		case 'p':
 			env = optarg;
-			index = env.rfind( '/' );
-			file = env.substr( index + 1 );
-			env = env.substr( 0, index );
+			{
+				size_t slash = env.rfind( '/' );
+				if (slash == string::npos || slash + 1 == env.length()) {
+					cerr << "Invalid database path: " << env
+					     << ". Expected a directory and filename." << endl;
+					return -1;
+				}
+				file = env.substr( slash + 1 );
+				env = env.substr( 0, slash == 0 ? 1 : slash );
+			}
 			break;
 
 		case 's':
