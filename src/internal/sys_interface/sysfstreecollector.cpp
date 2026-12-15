@@ -1305,12 +1305,12 @@ esc_subsystem_info:
 		}
 		close( fd );
 
-		val = (char*)id.model;
+		val = string( (char*)id.model, sizeof( id.model ) );
 		if( val != "" )
 		{
 			fillMe->mModel.setValue( val, 50, __FILE__, __LINE__ );
 		}
-		val = (char*)id.fw_rev;
+		val = string( (char*)id.fw_rev, sizeof( id.fw_rev ) );
 		if( val != "" )
 		{
 			if( val.find( fillMe->mModel.dataValue ) != string::npos )
@@ -1319,8 +1319,8 @@ esc_subsystem_info:
 			}
 			fillMe->mFirmwareVersion.setValue( val, 80, __FILE__, __LINE__);
 		}
-		val = (char*)id.serial_no;
-		if( string( val ) != "" )
+		val = string( (char*)id.serial_no, sizeof( id.serial_no ) );
+		if( val != "" )
 		{
 			fillMe->mSerialNumber.setValue( val, 80, __FILE__, __LINE__ );
 		}
