@@ -1356,7 +1356,7 @@ int nvme_read_mi_vpd(int device_fd, void *buf)
 	{
 		int rc;
 		char data[NVME_VPD_INFO_SIZE];
-		char mi_data[NVME_MI_VPD_DATA_LEN];
+		char mi_data[NVME_MI_VPD_DATA_LEN] = {};
 
 		rc = nvme_read_vpd(device_fd, data);
 		if (rc == 0) {
