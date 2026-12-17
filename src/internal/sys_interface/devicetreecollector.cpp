@@ -182,8 +182,8 @@ namespace lsvpd
 			if ( c == NULL )
 				return;
 
-			ret = parseVPDBuffer( c, rtasData );
-			if( ret == 0 )
+			ret = parseVPDBuffer(c, rtasData, rtasDataSize - size);
+			if( ret == 0 || ret > rtasDataSize - size )
 			{
 				delete c;
 				return;
@@ -322,7 +322,7 @@ namespace lsvpd
 		vpdData =  new char[size];
 		vpdDataStr.copy( vpdData, size );
 
-		parseVPDBuffer( fillMe, vpdData );
+		parseVPDBuffer(fillMe, vpdData, size);
 
 		delete [] vpdData;
 	}
@@ -334,41 +334,54 @@ namespace lsvpd
 	 * @fruName : Ptr to the name of the section if available.
 	 * @recordStart : Ptr in buf, where the records start.
 	 */
-	static unsigned int parseRtasVPDHeader( char *buf, char **fruName,
-						char **recordStart )
+	static unsigned int parseRtasVPDHeader(char *buf,
+                                           unsigned long int dataSize,
+                                           char **fruName,
+                                           char **recordStart)
 	{
 		char *ptr, *dataEnd;
 		u32 size;
-		unsigned char type;
-		unsigned dlen;
+		unsigned int dlen;
+
+		*fruName = NULL;
+		*recordStart = NULL;
+
+		/* The RTAS header needs at least 7 bytes. */
+		if (dataSize < 7)
+			goto error;
 
 		ptr = buf;
 		memcpy(&size, ptr, sizeof(size));
 		size = be32toh(size);
 		ptr += sizeof(size);
+
+		/* Validate the declared size against the actual buffer. */
+		if (size > dataSize - sizeof(u32) || size < 3 || size > UINT_MAX - sizeof(u32))
+			goto error;
+
 		dataEnd = ptr + size;
 
-		type = *(ptr++);
-
-		if (type != RTAS_VPD_TYPE)
+		if (*ptr++ != RTAS_VPD_TYPE)
 			goto error;
 
-		dlen = *(ptr++);
-		dlen += (*(ptr++) << 8);
+		dlen = *(unsigned char *)ptr++;
+		dlen += ((unsigned int)*(unsigned char *)ptr++) << 8;
 
-		if (ptr + dlen > dataEnd)
+		/* Validate the FRU name and the remaining header bytes. */
+		if (dlen > (unsigned int)(dataEnd - ptr) ||
+			(unsigned int)(dataEnd - ptr) - dlen < 3)
 			goto error;
-		*fruName = new char [ dlen + 1 ];
-		if ( *fruName == NULL )
-			goto error;
+
+		*fruName = new char[ dlen + 1 ];
 		memset(*fruName, 0, dlen + 1);
 		memcpy(*fruName, ptr, dlen);
 
 		ptr += dlen + 3;
 
 		*recordStart = ptr;
-		return size + 4;
-error:
+		return size + sizeof(u32);
+
+	error:
 		Logger log;
 		log.log("Attempting to parse unsupported/corrupted VPD header",
 			LOG_WARNING);
@@ -382,47 +395,52 @@ error:
 	 * 		in the OPAL VPD
 	 * @recordStart : Pointer to the area where the records start.
 	 */
-	static unsigned int parseOpalVPDHeader( char *buf, char **fruName,
-						char **recordStart)
+	static unsigned int parseOpalVPDHeader(char *buf,
+										   unsigned long int dataSize,
+										   char **fruName,
+										   char **recordStart)
 	{
-		char type;
 		unsigned int size = 0;
 
 		*fruName = NULL;
+		*recordStart = NULL;
 
-		type = *buf++;
-		if (type != OPAL_VPD_TYPE)
+		/* OPAL header requires 3 bytes. */
+		if (dataSize < 3)
 			return 0;
 
-		/* Read the size of the buffer */
-		size = *buf++;
-		size |= (*buf++) << 8;
+		if ((unsigned char)buf[0] != OPAL_VPD_TYPE)
+			return 0;
 
-		/* Convert to host format */
+		size = (unsigned char)buf[1];
+		size |= ((unsigned int)(unsigned char)buf[2]) << 8;
+
 		size = be16toh(size);
 
-		/* Records start here */
-		*recordStart = buf;
+		/* Include the 3-byte header in the total size. */
+		if (size > dataSize - 3)
+			return 0;
 
-		/* Total size of the buffer */
+		*recordStart = buf + 3;
+
 		return size + 3;
 	}
 
-	unsigned int DeviceTreeCollector::parseVPDHeader( char *buf,
-							  char **fruName,
-							  char **recordStart )
+	unsigned int DeviceTreeCollector::parseVPDHeader(
+		char *buf, unsigned long int dataSize,
+		char **fruName, char **recordStart)
 	{
 		if (isPlatformRTAS())
-			return parseRtasVPDHeader(buf, fruName, recordStart);
+			return parseRtasVPDHeader(buf, dataSize, fruName, recordStart);
 		else if (isPlatformOPAL())
-			return parseOpalVPDHeader(buf, fruName, recordStart);
+			return parseOpalVPDHeader(buf, dataSize, fruName, recordStart);
 		else {
 			Logger log;
 			ostringstream os;
 			os << "Unsupported platform ";
 			log.log(os.str(), LOG_WARNING);
 
-			return -1;
+			return 0;
 		}
 	}
 
@@ -431,7 +449,8 @@ error:
 	 * setVPDField
 	 */
 	unsigned int DeviceTreeCollector::parseVPDBuffer( Component* fillMe,
-							  char * buf )
+							  char * buf,
+							  unsigned long int dataSize)
 	{
 		u32 size;
 		char key[ 3 ] = { '\0' };
@@ -441,7 +460,7 @@ error:
 		char *fruName = NULL;
 		string field;
 
-		size = parseVPDHeader(buf, &fruName, &ptr);
+		size = parseVPDHeader(buf, dataSize, &fruName, &ptr);
 		if (size == 0)
 			return size;
 
@@ -1363,7 +1382,7 @@ ERROR:
 		size = RtasCollector::rtasGetVPD( loc, &rtasVPD );
 		if( rtasVPD != NULL && size > 0 )
 		{
-			parseSysVPD( rtasVPD, sys );
+			parseSysVPD( rtasVPD, size, sys );
 			delete rtasVPD;
 		}
 	}
@@ -1401,7 +1420,7 @@ ERROR:
 		vpdData =  new char[size];
 		vpdDataStr.copy( vpdData, size );
 
-		parseSysVPD(vpdData, sys);
+		parseSysVPD(vpdData, size, sys);
 		delete [] vpdData;
 	}
 	/**
@@ -1485,7 +1504,9 @@ ERROR:
 		getSystemVPD(sys);
 	}
 
-	void DeviceTreeCollector::parseSysVPD( char * data, System* sys )
+	void DeviceTreeCollector::parseSysVPD(char *data,
+										unsigned long int dataSize,
+										System *sys)
 	{
 		u32 size = 0;
 		unsigned char recordSize = 0;
@@ -1495,7 +1516,7 @@ ERROR:
 		char *name = NULL;
 		string field;
 
-		size = parseVPDHeader(data, &name, &recordStart);
+		size = parseVPDHeader(data, dataSize, &name, &recordStart);
 		if (size == 0)
 			return;
 
@@ -1504,22 +1525,37 @@ ERROR:
 			sys->mDescription.setValue( string(name), 60, __FILE__, __LINE__ );
 			delete [] name;
 		}
+
 		end = data + size;
 		data = recordStart;
 
 		while( data < end && data[ 0 ] != 0x78 )
 		{
+			if (end - data < 3)
+				goto ERROR;
+
 			key[ 0 ] = data[ 0 ];
 			key[ 1 ] = data[ 1 ];
 			recordSize = data[ 2 ];
 			data += 3;
+
+			if (recordSize > end - data)
+				goto ERROR;
+
 			memset( val, 0, 256 );
 			memcpy( val, data, recordSize );
 
 			field = sanitizeVPDField(val, recordSize);
 			setVPDField( sys, key, field, __FILE__, __LINE__ );
+
 			data += recordSize;
 		}
+
+		return;
+
+	ERROR:
+		Logger logger;
+		logger.log("Attempting to parse corrupt VPD buffer.", LOG_WARNING);
 	}
 
 	void DeviceTreeCollector::parseMajorMinor( Component* comp, string& major,

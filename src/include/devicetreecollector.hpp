@@ -254,7 +254,7 @@ namespace lsvpd
 			 * Fills *recordStart with the ptr to the beginning of
 			 * record.
 			 */ 
-			unsigned int parseVPDHeader( char *buf,
+			unsigned int parseVPDHeader( char *buf, unsigned long int dataSize,
 								char **fruName, char **recordStart );
 			/**
 			 * Parse a provided vpd buffer into distinct key/value pairs and
@@ -267,7 +267,8 @@ namespace lsvpd
 			 * @return
 			 *   The number of bytes consumed from the buffer
 			 */
-			unsigned int parseVPDBuffer( Component* fillMe, char * buf );
+			unsigned int parseVPDBuffer( Component* fillMe, char * buf,
+										 unsigned long int dataSize );
 
 			/**
 			 * Parse the Rtas Vpd Buffer into key value pairs and set the
@@ -293,7 +294,7 @@ namespace lsvpd
 			 * @param sys
 			 *   The System object.
 			 */
-			void parseSysVPD( char * data, System* sys );
+			void parseSysVPD( char * data, unsigned long int dataSize, System* sys );
 
 			FSWalk fsw;
 	};
