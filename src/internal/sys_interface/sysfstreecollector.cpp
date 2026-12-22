@@ -1609,6 +1609,13 @@ ERROR:
 			goto out;
 		}
 
+		/* Validate BAR0 size and mmap support before accessing the region. */
+		if (reg.size < MNIMI_DATA + sizeof(uint64_t) || !(reg.flags & VFIO_REGION_INFO_FLAG_MMAP)) {
+			l.log("BAR0 region is too small or does not support mmap for " +
+				fillMe->getID(), LOG_ERR);
+			goto out;
+		}
+
 		/* Map BAR0 */
 		bar0_mem = mmap(NULL, reg.size, PROT_READ | PROT_WRITE, MAP_SHARED, device_fd, reg.offset);
 		if (bar0_mem == MAP_FAILED) {
